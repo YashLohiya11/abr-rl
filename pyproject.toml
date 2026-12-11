@@ -1,0 +1,9 @@
+[project]
+name = "abr-rl"
+version = "0.1.0"
+description = "Reinforcement Learning-based adaptive bitrate selection for video streaming"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,8 @@
+# Tested with Python 3.13. Install torch CPU build first (see README) to avoid a ~2.5 GB GPU download.
+gymnasium>=1.4,<2
+stable-baselines3>=2.9,<3
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+tensorboard>=2.18
+pytest>=8
