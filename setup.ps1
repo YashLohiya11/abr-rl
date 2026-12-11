@@ -15,7 +15,7 @@ function Step($msg) { Write-Host "`n=== $msg ===" -ForegroundColor Cyan }
 
 Step "1/6 Checking Python"
 python --version
-if ($LASTEXITCODE -ne 0) { throw "Python not found. Install Python 3.12 from python.org and tick 'Add to PATH'." }
+if ($LASTEXITCODE -ne 0) { throw "Python not found. Install Python 3.11 or newer from python.org and tick 'Add to PATH'." }
 
 Step "2/6 Creating virtual environment (.venv)"
 if (-not (Test-Path ".venv")) { python -m venv .venv }

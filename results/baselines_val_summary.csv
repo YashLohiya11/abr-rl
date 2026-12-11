@@ -1,4 +1,5 @@
 player,videos,qoe_per_chunk,qoe_ci95,avg_bitrate_kbps,startup_s,rebuffer_s,stalls,switches
+MPC,58,0.423,0.359,1041.523,2.42,3.093,0.983,7.845
 rate-based,58,0.281,0.309,803.394,2.42,2.76,1.069,3.776
 buffer-based,58,0.052,0.376,1047.486,2.42,4.841,2.172,25.241
 always-300,58,0.022,0.077,300.0,2.42,0.578,0.172,0.0

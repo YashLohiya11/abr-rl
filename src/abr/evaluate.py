@@ -49,6 +49,10 @@ def summarize_episode(chunks: pd.DataFrame) -> dict:
         "rebuffer_s": after_start.sum(),
         "stalls": int((after_start > 0).sum()),
         "switches": int((chunks["bitrate_kbps"].diff().fillna(0) != 0).sum()),
+        # the three parts of the QoE, per chunk (they add up to qoe_per_chunk)
+        "part_quality": chunks["reward_quality"].mean(),
+        "part_rebuffer": chunks["reward_rebuffer"].mean(),
+        "part_smooth": chunks["reward_smooth"].mean(),
     }
 
 

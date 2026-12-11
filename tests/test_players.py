@@ -5,7 +5,7 @@ import pytest
 from abr import config
 from abr.env import make_env
 from abr.evaluate import eval_episodes, evaluate_player, run_episode, summarize_episode
-from abr.players import BufferBasedPlayer, FixedPlayer, RandomPlayer, RateBasedPlayer
+from abr.players import BufferBasedPlayer, FixedPlayer, MPCPlayer, RandomPlayer, RateBasedPlayer
 from tests.test_env import IDEAL_SIZES, constant_trace, simple_env  # reuse the made-up setups
 
 
@@ -75,3 +75,54 @@ def test_buffer_based_beats_fixed_lowest_on_val():
     bba = evaluate_player(BufferBasedPlayer(), split="val")
     low = evaluate_player(FixedPlayer(0), split="val")
     assert bba["avg_bitrate_kbps"].mean() > low["avg_bitrate_kbps"].mean()
+
+
+def test_qoe_parts_add_up():
+    env = make_env("val")
+    df = evaluate_player(BufferBasedPlayer(), env=env)
+    total = df["part_quality"] + df["part_rebuffer"] + df["part_smooth"]
+    assert np.allclose(total, df["qoe_per_chunk"])
+
+
+def test_mpc_first_chunk_and_steady_link():
+    """No measurements -> lowest quality. On a steady 3 Mbps link with only 4 s of buffer, 4300 kbps
+    (5.7 s download) would freeze, so MPC picks 2850 kbps (3.8 s); with a big buffer (30 s) it can
+    afford 4300 for the next 5 chunks, so it takes it (it only plans 5 chunks ahead)."""
+    env = simple_env(constant_trace(3.0))
+    mpc = MPCPlayer()
+    assert mpc.act(env) == 0
+    env.past_throughput = np.full(config.HISTORY_LEN, 3.0)
+    env.buffer, env.last_quality, env.chunk = 4.0, 4, 10
+    assert mpc.act(env) == 4
+    env.buffer = 30.0
+    assert mpc.act(env) == 5
+
+
+def test_mpc_matches_brute_force_plan():
+    """The vectorised search must equal a plain loop over all 6^h plans (here h = 2, robust off)."""
+    import itertools
+    env = simple_env(constant_trace(1.0))
+    env.past_throughput = np.array([0, 0, 0, 1.4, 0.9, 2.0, 1.1, 0.7])
+    env.buffer, env.last_quality, env.chunk = 3.0, 2, config.NUM_CHUNKS - 2
+    speed = 5 / np.sum(1 / env.past_throughput[-5:])
+    mbps = np.array(config.BITRATES_KBPS) / 1000
+    best, best_q = -np.inf, None
+    for plan in itertools.product(range(config.NUM_BITRATES), repeat=2):
+        b, last, score = env.buffer, env.last_quality, 0.0
+        for i, q in enumerate(plan):
+            dl = env.video_sizes[q, env.chunk + i] * 8 / 1e6 / speed + env.rtt
+            score += mbps[q] - env.mu * max(dl - b, 0) - abs(mbps[q] - mbps[last])
+            b, last = min(max(b - dl, 0) + config.CHUNK_SECONDS, config.MAX_BUFFER_SECONDS), q
+        if score > best:
+            best, best_q = score, plan[0]
+    assert MPCPlayer(robust=False).act(env) == best_q
+
+
+def test_mpc_robust_lowers_the_estimate_after_a_surprise():
+    mpc = MPCPlayer()
+    env = simple_env(constant_trace(1.0))
+    env.past_throughput = np.full(config.HISTORY_LEN, 2.0)
+    assert mpc.predict_mbps(env) == pytest.approx(2.0)          # no errors yet
+    env.past_throughput = np.append(np.full(config.HISTORY_LEN - 1, 2.0), 1.0)   # speed halved
+    # error = |2 - 1| / 1 = 1 -> prediction = harmonic mean(2,2,2,2,1) / (1 + 1)
+    assert mpc.predict_mbps(env) == pytest.approx(5 / (4 / 2 + 1) / 2)

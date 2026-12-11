@@ -1,0 +1,4 @@
+split,recordings,videos,fcc_videos,norway_videos,mean_speed_mbps,median_speed_mbps,share_time_below_0.3mbps,speed_cv
+train,83,331,177,154,1.263,1.055,0.092,0.355
+val,15,58,37,21,1.174,0.864,0.054,0.351
+test,22,84,51,33,1.548,1.453,0.041,0.318

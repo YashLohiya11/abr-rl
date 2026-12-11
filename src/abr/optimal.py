@@ -1,7 +1,10 @@
-"""Best possible score for a video when the future internet speed is KNOWN (offline optimal).
+"""Near-optimal score for a video when the future internet speed is KNOWN (offline planning).
 
-No real player can know the future, so no method can beat this. It is the ceiling that every other
-method is measured against ("RL closes X% of the gap between rule-based and optimal").
+No real player can know the future, so this is a ceiling that every other method is measured against
+("RL closes X% of the gap between rule-based and the ceiling"). Because the search below is cut down
+(state merging + beam), it is a slightly LOW estimate of the true optimum: a method could in principle
+score a little above it (none did: no player beat it on any val/test video). Reports call it
+"near-optimal".
 
 Method: dynamic programming with state merging (same idea as Pensieve's dp.cc).
   - A state after n chunks = (position in the trace, buffer level, last quality, reward so far).
@@ -62,7 +65,7 @@ def _prune(states: dict, beam: int) -> dict:
     return kept
 
 
-def plan(env: ABREnv, resolution: float = 0.1, beam: int = 4) -> tuple[list[int], float]:
+def plan(env: ABREnv, resolution: float = 0.1, beam: int = 3) -> tuple[list[int], float]:
     """Best quality sequence for the video that `env` has just been reset to (it does not change env).
     Returns (actions, total reward of that path)."""
     durs, speeds = env.durations, env.speeds
@@ -104,7 +107,7 @@ class OptimalPlayer:
     """Plays the offline-optimal plan. It CHEATS by looking at the future trace, on purpose:
     it is only a measuring stick, never a real player."""
 
-    def __init__(self, resolution: float = 0.1, beam: int = 4):
+    def __init__(self, resolution: float = 0.1, beam: int = 3):
         self.resolution = resolution
         self.beam = beam
         self.name = "optimal (knows future)"

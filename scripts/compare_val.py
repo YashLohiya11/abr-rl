@@ -1,6 +1,6 @@
 """Compare every method on the validation videos (paired: the same 58 videos for all).
 
-Usage:  python scripts/compare_val.py
+Usage:  python scripts/compare_val.py [dqn folder under results/, default dqn_final]
 Needs:  baselines (evaluate_baselines.py), optimal (evaluate_optimal.py),
         Q-learning (train_qlearning.py), DQN (train_dqn.py --seed 0/1/2)
 Outputs: results/comparison_val.csv, results/dqn_val_per_video.csv, results/learning_curves.png
@@ -25,9 +25,12 @@ from abr.evaluate import evaluate  # noqa: E402
 R = config.RESULTS_DIR
 
 
+DQN_DIR = R / (sys.argv[1] if len(sys.argv) > 1 else "dqn_final")   # results/dqn = first 500k-step runs
+
+
 def dqn_per_video(env):
     rows = []
-    for path in sorted((R / "dqn").glob("seed_*.zip")):
+    for path in sorted(DQN_DIR.glob("seed_*.zip")):
         seed = path.stem.split("_")[1]
         player = DQNPlayer(DQN.load(path, device="cpu"))
         rows.append(evaluate(lambda e, o: player.act_obs(o), f"dqn (seed {seed})", env=env))
@@ -46,7 +49,7 @@ def main():
 
     order = ["optimal (knows future)", "dqn (mean of seeds)"] + sorted(c for c in wide if c.startswith("dqn (seed")) + \
             ["q-learning (mean of seeds)"] + sorted(c for c in wide if c.startswith("q-learning (seed")) + \
-            ["rate-based", "buffer-based", "always-300"]
+            ["MPC", "rate-based", "buffer-based", "always-300"]
     n = len(wide)
     rb_gap = (wide["optimal (knows future)"] - wide["rate-based"]).mean()
     rows = []
@@ -67,16 +70,20 @@ def main():
     q_hist = pd.read_csv(R / "qlearning" / "history.csv")
     for seed, h in q_hist.groupby("seed"):
         axes[0].plot(h["episode"], h["val_qoe_per_chunk"], marker="o", ms=3, label=f"seed {seed}")
-    for path in sorted((R / "dqn").glob("history_seed_*.csv")):
+    for path in sorted(DQN_DIR.glob("history_seed_*.csv")):
         h = pd.read_csv(path)
         axes[1].plot(h["episodes"], h["val_qoe_per_chunk"], marker="o", ms=3, label=f"seed {h['seed'].iloc[0]}")
     ref = table.set_index("player")["qoe_per_chunk"]
     for ax, title in zip(axes, ["Q-learning (table, 486 states)", "DQN (neural network, 25 inputs)"]):
-        for name, style in [("optimal (knows future)", "--"), ("rate-based", ":"), ("buffer-based", "-.")]:
-            ax.axhline(ref[name], color="grey", linestyle=style, linewidth=1, label=name)
+        for name, style, color in [("optimal (knows future)", "--", "grey"), ("MPC", "-", "#D85A30"),
+                                   ("rate-based", ":", "grey"), ("buffer-based", "-.", "grey")]:
+            label = {"optimal (knows future)": "near-optimal (knows future)", "MPC": "RobustMPC"}.get(name, name)
+            ax.axhline(ref[name], color=color, linestyle=style, linewidth=1, label=label)
         ax.set(title=title, xlabel="training videos (episodes)")
         ax.legend(fontsize=8, loc="lower right")
-    axes[0].set_ylabel("validation QoE per chunk")
+    axes[0].set_ylabel("validation QoE per chunk (58 videos)")
+    fig.suptitle("Validation score during training; each seed keeps its best checkpoint (= early stopping on val)",
+                 fontsize=10)
     axes[0].set_ylim(bottom=max(-1.5, axes[0].get_ylim()[0]))
     fig.tight_layout()
     fig.savefig(R / "learning_curves.png", dpi=130)

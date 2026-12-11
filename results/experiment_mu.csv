@@ -1,0 +1,4 @@
+mu_in_training,seeds,avg_bitrate_kbps,rebuffer_s_per_video,stalls_per_video,switches_per_video,qoe_per_chunk_at_mu_4.3,avg_bitrate_kbps_min,avg_bitrate_kbps_max,rebuffer_s_per_video_min,rebuffer_s_per_video_max,qoe_per_chunk_at_mu_4.3_min,qoe_per_chunk_at_mu_4.3_max
+1.0,3,1402.364,3.648,1.968,8.079,0.79,1375.062,1423.748,2.204,4.551,0.733,0.887
+4.3,3,1326.612,1.142,0.341,10.282,0.917,1308.978,1349.628,0.992,1.365,0.89,0.952
+10.0,3,920.18,0.555,0.135,8.778,0.583,735.466,1150.843,0.41,0.693,0.451,0.726
