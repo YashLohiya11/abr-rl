@@ -64,9 +64,10 @@ def test_bucket_example_from_lesson(mbps, download, rebuffer, buffer_after):
 
 def test_speed_change_during_download():
     """1 Mbps for the first second, then 3 Mbps. A 1.2 Mbit chunk: 1 Mbit in 1 s,
-    the remaining 0.2 Mbit at 3 Mbps takes 0.0667 s -> 1.0667 s total."""
+    the remaining 0.2 Mbit at 3 Mbps takes 0.0667 s -> 1.0667 s total.
+    A sample (t, v) means speed v during the second that ENDS at t, so the sample at t=1 is 1 Mbps."""
     times = np.arange(0, 100.0)
-    mbps = np.where(times < 1, 1.0, 3.0)
+    mbps = np.where(times <= 1, 1.0, 3.0)
     env = simple_env(Trace("step", times, mbps))
     _, _, _, _, info = env.step(0)
     assert info["download_s"] == pytest.approx(1 + 0.2 / 3)
@@ -79,6 +80,16 @@ def test_trace_loops_when_it_runs_out():
     assert info["download_s"] == pytest.approx(172.0)
 
 
+def test_sample_describes_interval_before_it():
+    """The off-by-one that the cross-check caught: speed sample k covers (t_{k-1}, t_k].
+    Trace: sample at t=0 says 100 Mbps (ignored), at t=1..: 1 Mbps -> a 1.2 Mbit chunk takes 1.2 s."""
+    times = np.arange(0, 100.0)
+    mbps = np.where(times == 0, 100.0, 1.0)
+    env = simple_env(Trace("first", times, mbps))
+    _, _, _, _, info = env.step(0)
+    assert info["download_s"] == pytest.approx(1.2)
+
+
 def test_rtt_and_header_overhead():
     """With RTT 0.08 s and 95% payload: 1.2 Mbit at 1 Mbps -> 0.08 + 1.2/0.95 s."""
     env = ABREnv([constant_trace(1.0)], video_sizes=IDEAL_SIZES, random_start=False)
@@ -88,6 +99,36 @@ def test_rtt_and_header_overhead():
 
 
 # ---------------------------------------------------------------- limits and episode rules
+def test_wait_is_in_half_second_steps():
+    """Buffer 59.7 s + a 4 s chunk downloaded in 0.3 s -> 63.4 s, 3.4 s too much -> wait 3.5 s -> 59.9 s."""
+    env = simple_env(constant_trace(4.0))          # 1.2 Mbit at 4 Mbps = 0.3 s
+    env.buffer = 59.7
+    _, _, _, _, info = env.step(0)
+    assert info["wait_s"] == pytest.approx(3.5)
+    assert info["buffer_s"] == pytest.approx(59.9)
+
+
+def test_start_time_option():
+    """start_s=1.0 skips the first (slow) second of the trace."""
+    times = np.arange(0, 100.0)
+    mbps = np.where(times <= 1, 0.1, 1.0)
+    env = ABREnv([Trace("s", times, mbps)], video_sizes=IDEAL_SIZES, random_start=False,
+                 rtt=0.0, payload_fraction=1.0)
+    env.reset(options={"trace_idx": 0, "start_s": 1.0})
+    _, _, _, _, info = env.step(0)
+    assert info["download_s"] == pytest.approx(1.2)
+
+
+def test_delay_noise_stays_in_range_and_is_off_by_default():
+    quiet = simple_env(constant_trace(1.0))
+    assert quiet.step(0)[4]["download_s"] == pytest.approx(1.2)
+    noisy = ABREnv([constant_trace(1.0)], video_sizes=IDEAL_SIZES, random_start=False, rtt=0.0,
+                   payload_fraction=1.0, delay_noise=(0.9, 1.1))
+    noisy.reset(seed=1)
+    times = [noisy.step(0)[4]["download_s"] for _ in range(20)]
+    assert all(1.08 - 1e-9 <= t <= 1.32 + 1e-9 for t in times) and len(set(times)) > 1
+
+
 def test_buffer_never_exceeds_max_and_player_waits():
     env = simple_env(constant_trace(100.0))        # very fast internet
     waited = 0.0
@@ -130,6 +171,11 @@ def test_passes_gymnasium_checker():
     check_env(make_env("val"), skip_render_check=True)
 
 
+def test_train_env_uses_noise_and_eval_env_does_not():
+    assert make_env("train").delay_noise == config.DELAY_NOISE
+    assert make_env("val").delay_noise is None and not make_env("val").random_start
+
+
 def test_same_seed_same_episode():
     def run(seed):
         env = make_env("train")
@@ -155,4 +201,15 @@ def test_extreme_players_on_real_traces():
                 rewards += r
         totals[q] = (rebuf, rewards)
     assert totals[0][0] < totals[5][0]
-    assert totals[0][1] > totals[5][1], "on slow 3G traces, always-highest should score worse"
+    assert totals[0][1] > totals[5][1], "on these slow traces, always-highest should score worse"
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("PENSIEVE_PPO_SRC"),
+                    reason="set PENSIEVE_PPO_SRC=path/to/Pensieve-PPO/src to run the reference cross-check")
+def test_matches_pensieve_reference():
+    import subprocess, sys, os
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[1] / "scripts" / "crosscheck_pensieve.py"
+    r = subprocess.run([sys.executable, str(script), "--pensieve", os.environ["PENSIEVE_PPO_SRC"]],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

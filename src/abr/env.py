@@ -9,16 +9,21 @@ MDP view (see notes/glossary.md):
     Reward r : QoE of the chunk = quality(Mbps) - mu * freeze_time(s) - |quality change|(Mbps)
     Episode  : ends after the last chunk (terminated = True)
 
-Simulation rules (same idea as Pensieve's simulator, written from scratch):
-  1. Asking for a chunk costs one RTT (0.08 s) before data starts arriving.
-  2. The chunk downloads at the trace's recorded speed (x 0.95 for packet headers). The speed can
-     change during the download; the trace loops back to the start if it runs out.
+Simulation rules (same rules as Pensieve's simulator, written from scratch and cross-checked
+against godka/Pensieve-PPO src/core.py by scripts/crosscheck_pensieve.py):
+  1. The chunk downloads at the trace's recorded speed (x 0.95 for packet headers). A trace sample
+     (t_k, v_k) means "speed v_k during the interval that ENDS at t_k". The speed can change during
+     the download; the trace loops back to the start if it runs out.
+  2. One RTT (0.08 s) is added to the download time. During training, the download time can also be
+     multiplied by random noise (0.9-1.1x) so the agent doesn't overfit exact trace values.
   3. While downloading, the buffer drains. If it hits 0, the video freezes (rebuffering) until the
-     chunk arrives.
+     chunk arrives. The first chunk always freezes: that is the startup delay.
   4. The finished chunk adds 4 s to the buffer.
-  5. If the buffer is above 60 s, the player waits (time passes, buffer drains) before the next request.
+  5. If the buffer is above 60 s, the player waits in 0.5 s steps (time passes, buffer drains).
 """
 from __future__ import annotations
+
+import math
 
 import gymnasium as gym
 import numpy as np
@@ -43,12 +48,15 @@ class ABREnv(gym.Env):
         payload_fraction: float = config.PAYLOAD_FRACTION,
         rebuffer_penalty: float = config.REBUFFER_PENALTY,
         smooth_penalty: float = config.SMOOTH_PENALTY,
+        delay_noise: tuple[float, float] | None = None,
     ):
         """
         traces           : list of bandwidth traces to stream over
         video_sizes      : (6, 49) chunk sizes in bytes; loaded from data/ if None
         random_start     : True = start at a random point of the trace (training, more variety);
-                           False = start at the beginning (evaluation, repeatable)
+                           False = start at the beginning, or at options["start_s"] (evaluation)
+        delay_noise      : e.g. (0.9, 1.1) to multiply each download time by random noise (training);
+                           None = no noise (evaluation, repeatable)
         """
         super().__init__()
         if not traces:
@@ -60,6 +68,7 @@ class ABREnv(gym.Env):
         self.payload_fraction = payload_fraction
         self.mu = rebuffer_penalty
         self.smooth_penalty = smooth_penalty
+        self.delay_noise = delay_noise
         self.bitrates_mbps = np.array(config.BITRATES_KBPS) / 1000.0
 
         self.action_space = spaces.Discrete(config.NUM_BITRATES)
@@ -71,18 +80,22 @@ class ABREnv(gym.Env):
         options = options or {}
 
         # choose which trace to stream over
-        self.trace_idx = options.get("trace_idx", int(self.np_random.integers(len(self.traces))))
+        if "trace_idx" in options:
+            self.trace_idx = int(options["trace_idx"])
+        else:
+            self.trace_idx = int(self.np_random.integers(len(self.traces)))
         trace = self.traces[self.trace_idx]
-        # trace as segments: segment k lasts durations[k] seconds at speeds[k] Mbit/s
+        # trace as segments: segment k runs from times[k] to times[k+1] at speed mbps[k+1]
+        # (a sample describes the interval that ends at its timestamp - same as Pensieve)
         self.durations = np.diff(trace.times)
-        self.speeds = trace.mbps[:-1]
+        self.speeds = trace.mbps[1:]
 
         # where in the trace we start
-        if self.random_start:
+        self.seg, self.offset = 0, 0.0    # offset = seconds already used inside the current segment
+        if self.random_start and "start_s" not in options:
             self.seg = int(self.np_random.integers(len(self.durations)))
-        else:
-            self.seg = 0
-        self.offset = 0.0                 # seconds already used inside the current segment
+        elif options.get("start_s", 0) > 0:
+            self._move(seconds=float(options["start_s"]))
 
         self.chunk = 0                    # index of the next chunk to download
         self.buffer = 0.0                 # seconds of video waiting to be played
@@ -101,16 +114,20 @@ class ABREnv(gym.Env):
 
         chunk_bits = float(self.video_sizes[quality, self.chunk]) * 8
 
-        # rules 1-2: request delay + download over the trace
-        download_time = self._move(seconds=self.rtt) + self._move(bits=chunk_bits)
+        # rules 1-2: download over the trace, plus RTT (and optional noise)
+        download_time = self._move(bits=chunk_bits) + self.rtt
+        if self.delay_noise is not None:
+            download_time *= float(self.np_random.uniform(*self.delay_noise))
 
         # rule 3: freeze if the buffer runs out before the chunk arrives
         rebuffer = max(download_time - self.buffer, 0.0)
         # rule 4: buffer drains during download, then the new chunk adds 4 s
         self.buffer = max(self.buffer - download_time, 0.0) + config.CHUNK_SECONDS
-        # rule 5: wait if the buffer is too full
-        wait = max(self.buffer - config.MAX_BUFFER_SECONDS, 0.0)
-        if wait > 0:
+        # rule 5: wait (in 0.5 s steps) if the buffer is too full
+        wait = 0.0
+        if self.buffer > config.MAX_BUFFER_SECONDS:
+            excess = self.buffer - config.MAX_BUFFER_SECONDS
+            wait = math.ceil(excess / config.DRAIN_STEP_SECONDS - 1e-9) * config.DRAIN_STEP_SECONDS
             self._move(seconds=wait)
             self.buffer -= wait
 
@@ -182,7 +199,10 @@ class ABREnv(gym.Env):
 
 
 def make_env(split: str = "train", **kwargs) -> ABREnv:
-    """Convenience: an ABREnv over all traces of one split ('train', 'val' or 'test')."""
-    if split != "train":
+    """Convenience: an ABREnv over all traces of one split ('train', 'val' or 'test').
+    Training: random start point + delay noise. Val/test: fixed starts, no noise (repeatable)."""
+    if split == "train":
+        kwargs.setdefault("delay_noise", config.DELAY_NOISE)
+    else:
         kwargs.setdefault("random_start", False)
     return ABREnv(load_traces(split), **kwargs)

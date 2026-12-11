@@ -15,6 +15,11 @@ class Trace:
     mbps: np.ndarray    # measured download speed at that time, in Mbit/s
 
     @property
+    def dataset(self) -> str:
+        """'FCC' (US broadband) or 'Norway' (3G on buses, trams, ferries, ...)."""
+        return "FCC" if self.name.startswith("trace_") else "Norway"
+
+    @property
     def mean_mbps(self) -> float:
         return float(self.mbps.mean())
 

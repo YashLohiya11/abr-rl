@@ -13,10 +13,11 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 ## Phases
 - [x] **0. Setup**: project, packages, data split, data checks (done 11 Dec: laptop venv with Python 3.15 + torch 2.15 CPU, 3 tests pass, first git commit)
 - [ ] Lesson 1 questions + glossary (first 7 terms) <- *pending from you*
-- [x] **1. Environment** (`src/abr/env.py`) + 14 hand-checked tests (done 11 Dec; 17 tests pass)
-- [ ] Lesson 2 check questions (MDP) <- *current*
-- [ ] 2. Simple players (random, lowest, highest, rate-based, BBA)
-- [ ] 3. DP-optimal upper limit
+- [x] **1. Environment** (`src/abr/env.py`) + hand-checked tests (done 11 Dec)
+- [x] **Full check (11 Dec)**: found + fixed a simulator bug (speed samples applied one interval late), a test-set leak, and a val/test mismatch. Simulator now matches Pensieve's exactly (5,586 videos cross-checked); split rebuilt by session; 40 tests pass
+- [x] **2. Rule-based players** (fixed, random, rate-based, BBA) + one evaluation harness (done 11 Dec)
+- [ ] Lesson questions (all deferred by user until project end)
+- [ ] 3. DP-optimal upper limit <- *next* (measure headroom before any RL)
 - [ ] 4. Tabular Q-learning (own code)
 - [ ] 5. DQN (Stable-Baselines3), 3+ seeds
 - [ ] 6. Evaluation on test traces + one experiment (rebuffer penalty sweep)
@@ -28,17 +29,21 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 |---|---|---|
 | 11 Dec | ABR video streaming chosen | Niche, links to CN, light compute, clear baselines |
 | 11 Dec | Title without algorithm name | Title is locked; algorithm may change |
-| 11 Dec | Data from Pensieve-PPO repo (127 train / 142 test traces) | Original Pensieve traces are only on Dropbox; this copy is on GitHub and reproducible |
-| 11 Dec | Train/val split 80/20 from training traces, seed 42; test kept untouched | Tune on val, report on test only |
-| 11 Dec | Drop traces with average < 0.2 Mbps | Below the lowest quality (0.3 Mbps) every player freezes; they teach nothing |
+| 11 Dec | Data from Pensieve-PPO repo's train/ folder only (59 FCC + 68 raw Norway logs) | Its test/ folder (142 processed Norway traces) overlaps the raw Norway logs (corr 0.98-0.99) = leak |
+| 11 Dec | Split by session (FCC recording, or Norway route+day), stratified by dataset+transport, seed 42: train 83 / val 15 / test 22 | Two logs from the same bus trip 4 min apart were near-copies; every split has the same FCC/Norway mix so val predicts test |
+| 11 Dec | Drop recordings < 0.2 Mbps average or < 200 s long (7 dropped) | Too slow for any quality / shorter than one video |
 | 11 Dec | Reward weights fixed now (mu = 4.3, smooth = 1) | Same as Pensieve; fixed before seeing results |
 | 11 Dec | Train on CPU | Small networks; GPU gives no speed-up |
 | 11 Dec | Project lives in Documents\Coding\Projects\RL\abr-rl | Next to the faculty mail; setup via setup.bat |
-| 11 Dec | Env: RTT 0.08 s, 95% payload, buffer cap 60 s, trace loops, first chunk's wait counts as freeze | Same rules as Pensieve's simulator so results are comparable |
+| 11 Dec | Env matches Pensieve's simulator exactly: speed sample covers the interval before it, 48 chunks, RTT added to delay, 0.5 s wait steps, 0.9-1.1 delay noise in training only | Verified chunk by chunk with scripts/crosscheck_pensieve.py (max diff 3e-11 s) |
 | 11 Dec | State = 25 numbers (last quality, buffer, 8 past speeds, 8 past download times, 6 next sizes, chunks left), scaled to ~0-1 | Enough history to judge the network trend (Markov property); small scale helps neural nets |
-| 11 Dec | Training starts at a random point in the trace; val/test start at the beginning | Variety for training; repeatable evaluation |
+| 11 Dec | Training: random start point + noise. Val/test: one video every 300 s of each recording, no noise | Variety for training; repeatable evaluation with more videos |
+| 11 Dec | Report QoE per chunk (Pensieve's unit) + startup delay separately + 95% CI | Comparable to the paper; startup is the same for all methods; shows when differences are noise |
+
+## Results so far (validation, 58 videos)
+- Rule-based: rate-based +0.28 QoE/chunk (+/-0.31), BBA +0.05 (+/-0.38), always-300 +0.02 (+/-0.08). See results/baselines_val_summary.csv.
+- Differences are within the confidence intervals: need DP-optimal to know how much room RL has.
 
 ## Known problems / to check
-- Fixed-quality check (val): always-300 kbps scores best (+3.7 QoE/video); higher fixed qualities freeze a lot. Adaptive players must beat +3.7.
-- Test traces are all Norway 3G; train mixes FCC broadband + Norway. Note this in the report.
-- setup_log.txt went into the first git commit; it is now in .gitignore (untrack later with `git rm --cached setup_log.txt`).
+- Agents must be trained with 3+ seeds and compared per video (paired), with confidence intervals.
+- Optional extra baseline: MPC (Pensieve's main baseline). The pretrained Pensieve-PPO model can NOT be used fairly (it was trained on traces that are in our test split).
