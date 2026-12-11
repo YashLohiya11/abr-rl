@@ -4,13 +4,15 @@
 **Team:** solo
 **Course:** BCSE432E Reinforcement Learning, faculty: Gina George
 **Review dates / marking split:** not given yet (faculty will share next week)
+**Location on laptop:** Documents\Coding\Projects\RL\abr-rl
 
 ## Goal
 Train an RL agent that picks video quality per chunk to maximise QoE, and compare it on unseen traces with:
 random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal (knows the future).
 
 ## Phases
-- [ ] **0. Setup**: project, packages, data split, data checks <- *current*
+- [x] **0. Setup**: project, packages, data split, data checks (done 11 Dec: laptop venv with Python 3.15 + torch 2.15 CPU, 3 tests pass, first git commit)
+- [ ] Lesson 1 questions + glossary (first 7 terms) <- *current*
 - [ ] 1. Environment (`ABREnv`) + hand-checked tests
 - [ ] 2. Simple players (random, lowest, highest, rate-based, BBA)
 - [ ] 3. DP-optimal upper limit
@@ -30,6 +32,8 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 | 11 Dec | Drop traces with average < 0.2 Mbps | Below the lowest quality (0.3 Mbps) every player freezes; they teach nothing |
 | 11 Dec | Reward weights fixed now (mu = 4.3, smooth = 1) | Same as Pensieve; fixed before seeing results |
 | 11 Dec | Train on CPU | Small networks; GPU gives no speed-up |
+| 11 Dec | Project lives in Documents\Coding\Projects\RL\abr-rl | Next to the faculty mail; setup via setup.bat |
 
 ## Known problems / to check
 - Test traces are all Norway 3G; train mixes FCC broadband + Norway. Note this in the report.
+- setup_log.txt went into the first git commit; it is now in .gitignore (untrack later with `git rm --cached setup_log.txt`).
