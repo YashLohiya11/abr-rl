@@ -15,7 +15,6 @@ random, rate-based, buffer-based (BBA), RobustMPC (planner), tabular Q-learning,
 - [x] **1. Environment** (`src/abr/env.py`) + hand-checked tests (done 11 Dec)
 - [x] **Full check (11 Dec)**: found + fixed a simulator bug (speed samples applied one interval late), a test-set leak, and a val/test mismatch. Simulator now matches Pensieve's exactly (5,586 videos cross-checked); split rebuilt by session; 40 tests pass
 - [x] **2. Rule-based players** (fixed, random, rate-based, BBA) + one evaluation harness (done 11 Dec)
-- [ ] Lesson questions (all deferred by user until project end)
 - [x] **3. Near-optimal ceiling** (`src/abr/optimal.py`, knows the future; done 11 Dec): +0.77 QoE/chunk on val vs +0.28 best rule-based -> real headroom
 - [x] **4. Tabular Q-learning** (own code, `src/abr/qlearning.py`; done 11 Dec): ties rate-based on val, beats BBA; unstable because 486 table states are too coarse
 - [x] **5. DQN** (Stable-Baselines3, `src/abr/dqn.py`; done 11 Dec): tuned on val (1M steps, lr 1e-4), 3 seeds, val +0.437 vs rate-based +0.281
@@ -43,7 +42,6 @@ random, rate-based, buffer-based (BBA), RobustMPC (planner), tabular Q-learning,
 | 11 Dec | Q-learning state = last quality (6) x buffer (9 bins) x harmonic-mean speed (9 bins) = 486 states; alpha 0.1, gamma 0.99, epsilon 1.0 -> 0.05 over 70% of 50k episodes; keep best checkpoint on val; seeds 0,1,2 | Small enough for a table; shrinking alpha (1/visits^0.6) tried, did not help |
 | 11 Dec | DQN: MLP 128x128 on the 25-number state, lr 1e-4, replay 200k, batch 64, gamma 0.99, target update 2k steps, epsilon 1 -> 0.02 over 30%, reward x0.1, keep best checkpoint on val every 50k steps; seeds 0,1,2 | Standard SB3 DQN settings scaled to this problem; reward scaling keeps freezes (-80) from blowing up the loss |
 | 11 Dec | Ceiling = DP with state merging (0.1 s buckets) + beam of 3 states per (quality, 1 s buffer) group, path replayed in the real env | Exact search over 6^48 paths is impossible; reward-only beam failed on slow traces; beam 1 vs 9 differs by 0.002 QoE/chunk |
-
 | 11 Dec | DQN: 1M steps, lr 1e-4 (chosen on val over 500k steps and lr 5e-5) | Mean best val 0.463 vs 0.407 / 0.449 |
 | 11 Dec | Headline = paired per RECORDING (22), not per video (84) | Videos of one recording share its network, so they are not independent |
 | 11 Dec | RobustMPC added after the first test run (paper defaults, untuned); no RL setting changed after | Answers "does RL beat a planner that optimises the same QoE?" - reported even though MPC is slightly ahead |
