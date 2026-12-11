@@ -16,8 +16,8 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 - [x] **Full check (11 Dec)**: found + fixed a simulator bug (speed samples applied one interval late), a test-set leak, and a val/test mismatch. Simulator now matches Pensieve's exactly (5,586 videos cross-checked); split rebuilt by session; 40 tests pass
 - [x] **2. Rule-based players** (fixed, random, rate-based, BBA) + one evaluation harness (done 11 Dec)
 - [ ] Lesson questions (all deferred by user until project end)
-- [ ] 3. DP-optimal upper limit <- *next* (measure headroom before any RL)
-- [ ] 4. Tabular Q-learning (own code)
+- [x] **3. Near-optimal ceiling** (`src/abr/optimal.py`, knows the future; done 11 Dec): +0.77 QoE/chunk on val vs +0.28 best rule-based -> real headroom
+- [ ] 4. Tabular Q-learning (own code) <- *next*
 - [ ] 5. DQN (Stable-Baselines3), 3+ seeds
 - [ ] 6. Evaluation on test traces + one experiment (rebuffer penalty sweep)
 - [ ] 7. Report, PPT, demo, viva prep
@@ -38,10 +38,12 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 | 11 Dec | State = 25 numbers (last quality, buffer, 8 past speeds, 8 past download times, 6 next sizes, chunks left), scaled to ~0-1 | Enough history to judge the network trend (Markov property); small scale helps neural nets |
 | 11 Dec | Training: random start point + noise. Val/test: one video every 300 s of each recording, no noise | Variety for training; repeatable evaluation with more videos |
 | 11 Dec | Report QoE per chunk (Pensieve's unit) + startup delay separately + 95% CI | Comparable to the paper; startup is the same for all methods; shows when differences are noise |
+| 11 Dec | Ceiling = DP with state merging (0.1 s buckets) + beam of 3 states per (quality, 1 s buffer) group, path replayed in the real env | Exact search over 6^48 paths is impossible; reward-only beam failed on slow traces; beam 1 vs 9 differs by 0.002 QoE/chunk |
 
 ## Results so far (validation, 58 videos)
 - Rule-based: rate-based +0.28 QoE/chunk (+/-0.31), BBA +0.05 (+/-0.38), always-300 +0.02 (+/-0.08). See results/baselines_val_summary.csv.
-- Differences are within the confidence intervals: need DP-optimal to know how much room RL has.
+- Near-optimal (knows future): +0.77 (+/-0.22). Gap to optimal, paired per video: rate-based 0.49 (+/-0.24), BBA 0.72 (+/-0.26). See results/headroom_val.csv.
+- So a smarter player has real room to improve on the rules; RL's target is to close part of that 0.49 gap.
 
 ## Known problems / to check
 - Agents must be trained with 3+ seeds and compared per video (paired), with confidence intervals.
