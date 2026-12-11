@@ -1,9 +1,13 @@
-player,qoe_per_chunk,vs_rate_based,vs_rate_based_ci95,gap_to_optimal,share_of_gap_closed
-optimal (knows future),0.772,0.491,0.237,0.0,1.0
-q-learning (mean of 3 seeds),0.24,-0.04,0.057,0.531,-0.08
-q-learning (seed 0),0.255,-0.025,0.073,0.516,-0.05
-q-learning (seed 1),0.175,-0.105,0.074,0.596,-0.21
-q-learning (seed 2),0.291,0.01,0.059,0.481,0.02
-rate-based,0.281,0.0,0.0,0.491,0.0
-buffer-based,0.052,-0.229,0.135,0.72,-0.47
-always-300,0.022,-0.258,0.287,0.749,-0.53
+player,qoe_per_chunk,vs_rate_based,vs_rate_based_ci95,wins_vs_rate_based,gap_to_optimal,share_of_gap_closed
+optimal (knows future),0.772,0.491,0.237,57/58,0.0,1.0
+dqn (mean of seeds),0.38,0.1,0.171,26/58,0.391,0.204
+dqn (seed 0),0.4,0.119,0.073,37/58,0.372,0.243
+dqn (seed 1),0.415,0.134,0.228,28/58,0.357,0.274
+dqn (seed 2),0.327,0.046,0.229,11/58,0.445,0.094
+q-learning (mean of seeds),0.24,-0.04,0.057,16/58,0.531,-0.082
+q-learning (seed 0),0.255,-0.025,0.073,28/58,0.516,-0.051
+q-learning (seed 1),0.175,-0.105,0.074,13/58,0.596,-0.214
+q-learning (seed 2),0.291,0.01,0.059,23/58,0.481,0.021
+rate-based,0.281,0.0,0.0,0/58,0.491,0.0
+buffer-based,0.052,-0.229,0.135,16/58,0.72,-0.466
+always-300,0.022,-0.258,0.287,6/58,0.749,-0.526

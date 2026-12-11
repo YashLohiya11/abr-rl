@@ -18,8 +18,8 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 - [ ] Lesson questions (all deferred by user until project end)
 - [x] **3. Near-optimal ceiling** (`src/abr/optimal.py`, knows the future; done 11 Dec): +0.77 QoE/chunk on val vs +0.28 best rule-based -> real headroom
 - [x] **4. Tabular Q-learning** (own code, `src/abr/qlearning.py`; done 11 Dec): ties rate-based on val, beats BBA; unstable because 486 table states are too coarse
-- [ ] 5. DQN (Stable-Baselines3), 3+ seeds <- *next*
-- [ ] 6. Evaluation on test traces + one experiment (rebuffer penalty sweep)
+- [x] **5. DQN** (Stable-Baselines3, `src/abr/dqn.py`; done 11 Dec): best RL so far, +0.38 on val (3 seeds), stable learning curve
+- [ ] 6. Evaluation on test traces + one experiment (rebuffer penalty sweep) <- *next*
 - [ ] 7. Report, PPT, demo, viva prep
 - [ ] Optional extra: Streamlit "race" dashboard or own Jio/Airtel traces
 
@@ -39,6 +39,7 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 | 11 Dec | Training: random start point + noise. Val/test: one video every 300 s of each recording, no noise | Variety for training; repeatable evaluation with more videos |
 | 11 Dec | Report QoE per chunk (Pensieve's unit) + startup delay separately + 95% CI | Comparable to the paper; startup is the same for all methods; shows when differences are noise |
 | 11 Dec | Q-learning state = last quality (6) x buffer (9 bins) x harmonic-mean speed (9 bins) = 486 states; alpha 0.1, gamma 0.99, epsilon 1.0 -> 0.05 over 70% of 50k episodes; keep best checkpoint on val; seeds 0,1,2 | Small enough for a table; shrinking alpha (1/visits^0.6) tried, did not help |
+| 11 Dec | DQN: MLP 128x128 on the 25-number state, lr 1e-4, replay 200k, batch 64, gamma 0.99, target update 2k steps, epsilon 1 -> 0.02 over 30%, reward x0.1, 500k steps, keep best checkpoint on val every 25k steps; seeds 0,1,2 | Standard SB3 DQN settings scaled to this problem; reward scaling keeps freezes (-80) from blowing up the loss |
 | 11 Dec | Ceiling = DP with state merging (0.1 s buckets) + beam of 3 states per (quality, 1 s buffer) group, path replayed in the real env | Exact search over 6^48 paths is impossible; reward-only beam failed on slow traces; beam 1 vs 9 differs by 0.002 QoE/chunk |
 
 ## Results so far (validation, 58 videos)
@@ -46,6 +47,7 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 - Near-optimal (knows future): +0.77 (+/-0.22). Gap to optimal, paired per video: rate-based 0.49 (+/-0.24), BBA 0.72 (+/-0.26). See results/headroom_val.csv.
 - So a smarter player has real room to improve on the rules; RL's target is to close part of that 0.49 gap.
 - Q-learning (mean of 3 seeds): +0.24; vs rate-based -0.04 (+/-0.06) = a tie; seeds 0.26 / 0.18 / 0.29. Val score is slightly optimistic (checkpoint chosen on val); test will be unbiased. See results/comparison_val.csv and results/qlearning_learning_curve.png.
+- DQN (mean of 3 seeds): +0.38; vs rate-based +0.10 (+/-0.17); seeds 0.40 / 0.42 / 0.33; closes ~20% of the gap to optimal. Seed 0 alone is clearly better than rate-based (+0.12 +/-0.07). Learning curve far more stable than Q-learning (results/learning_curves.png).
 
 ## Known problems / to check
 - Agents must be trained with 3+ seeds and compared per video (paired), with confidence intervals.

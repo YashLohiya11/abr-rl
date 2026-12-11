@@ -21,3 +21,6 @@ Thumbs.db
 
 # Setup log
 setup_log.txt
+
+# Trained DQN models are small; keep them so the demo can load them
+!results/dqn/*.zip
