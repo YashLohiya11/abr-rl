@@ -12,7 +12,6 @@ random < rate-based < buffer-based (BBA) < tabular Q-learning < DQN < DP-optimal
 
 ## Phases
 - [x] **0. Setup**: project, packages, data split, data checks (done 11 Dec: laptop venv with Python 3.15 + torch 2.15 CPU, 3 tests pass, first git commit)
-- [ ] Lesson 1 questions + glossary (first 7 terms) <- *pending from you*
 - [x] **1. Environment** (`src/abr/env.py`) + hand-checked tests (done 11 Dec)
 - [x] **Full check (11 Dec)**: found + fixed a simulator bug (speed samples applied one interval late), a test-set leak, and a val/test mismatch. Simulator now matches Pensieve's exactly (5,586 videos cross-checked); split rebuilt by session; 40 tests pass
 - [x] **2. Rule-based players** (fixed, random, rate-based, BBA) + one evaluation harness (done 11 Dec)
