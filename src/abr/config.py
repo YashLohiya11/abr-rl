@@ -19,6 +19,12 @@ CHUNK_SECONDS = 4.0                                 # each chunk = 4 seconds of 
 NUM_CHUNKS = 49                                     # chunks per video (about 3 minutes 16 seconds)
 MAX_BUFFER_SECONDS = 60.0                           # player stops downloading when buffer is this full
 
+# ---- Network simulation ----
+RTT_SECONDS = 0.08       # fixed delay before each chunk download starts (request travels to server)
+PAYLOAD_FRACTION = 0.95  # share of the link speed that carries video data (rest = packet headers)
+DEFAULT_QUALITY = 1      # quality "before" the first chunk (750 kbps), used for the first smoothness penalty
+HISTORY_LEN = 8          # how many past chunks the agent remembers (download speed and time)
+
 # ---- Reward (QoE) ----
 REBUFFER_PENALTY = 4.3   # mu: 1 second of freezing costs as much as 4.3 Mbps of quality
 SMOOTH_PENALTY = 1.0     # cost per Mbps of quality jump between two chunks
