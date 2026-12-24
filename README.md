@@ -2,6 +2,11 @@
 
 Course project, BCSE432E Reinforcement Learning (VIT, Winter 2026-27).
 
+![The trained agent and three other players on the same connection](results/demo/demo_hard_9_1500.gif)
+
+*The hardest test video: the connection drops for over a minute. The agent (DQN) freezes for 40 s, the
+other three players for 63 to 70 s. This is not an average case. The average results are [below](#results-final-test-22-held-out-recordings-84-videos).*
+
 An agent learns to choose the quality (bitrate) of each video chunk so that the video looks sharp,
 doesn't freeze and doesn't keep changing quality. It is trained and tested in a simulator that replays
 real recordings of internet speed. It is compared against simple rule-based players, a model-based
@@ -111,4 +116,5 @@ pip install streamlit; streamlit run app.py   # pick any test video in the brows
 - Simulator rules and QoE reward follow (verified with `scripts/crosscheck_pensieve.py`): H. Mao, R. Netravali, M. Alizadeh, *Neural Adaptive Video Streaming with
   Pensieve*, ACM SIGCOMM 2017.
 
-The simulator, baselines and agents in this repository are written from scratch for this project.
+The simulator, the rule-based players, the planners and the tabular Q-learning agent are written from scratch for this
+project. The DQN agent uses the implementation in [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3).
